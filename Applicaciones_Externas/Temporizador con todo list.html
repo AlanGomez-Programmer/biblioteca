@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="Icono_Temporizador.png" type="image/x-icon">
+  <title>Temporizador</title>
+  <style>
+    :root {
+      --fondo: #121212;
+      --texto: white;
+      --fondo-tarea: #1e1e1e;
+      --boton: #4caf50;
+    }
+
+    body {
+      background-color: var(--fondo);
+      color: var(--texto);
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 100vh;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: flex-end;
+      padding: 10px 20px;
+    }
+
+    .timer-box {
+      background-color: var(--fondo-tarea);
+      padding: 40px;
+      border-radius: 20px;
+      margin-top: 10px;
+      text-align: center;
+      box-shadow: 0 0 15px rgba(0,0,0,0.5);
+    }
+
+    input, button, select {
+      font-size: 1em;
+      padding: 10px;
+      margin: 5px;
+      border: none;
+      border-radius: 8px;
+    }
+
+    button {
+      background-color: var(--boton);
+      color: white;
+      cursor: pointer;
+    }
+
+    h1 {
+      font-size: 3em;
+      margin-top: 20px;
+    }
+
+    .todo-section {
+      margin-top: 40px;
+      width: 90%;
+      max-width: 500px;
+    }
+
+    .todo-section input[type="text"] {
+      width: 70%;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      background: var(--fondo-tarea);
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .tarea-texto {
+      flex-grow: 1;
+      margin-left: 10px;
+    }
+
+    .tarea-hecha {
+      text-decoration: line-through;
+      color: gray;
+    }
+
+    #colorPicker {
+      cursor: pointer;
+      border: 2px solid white;
+      background: none;
+      padding: 5px;
+      border-radius: 8px;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <button onclick="toggleModo()">🌗</button>
+    <input type="color" id="colorPicker" title="Elige color de fondo">
+  </div>
+
+  <div class="timer-box">
+    <h2>Temporizador</h2>
+    <div>
+      <label>Horas: <input type="number" id="horas" min="0" value="0" style="width: 60px;"></label>
+      <label>Minutos: <input type="number" id="minutos" min="0" value="1" style="width: 60px;"></label>
+    </div>
+    <button onclick="iniciarTemporizador()">Iniciar</button>
+    <h1 id="contador">00:00:00</h1>
+    <audio id="sonidoFinal" src="Sonido de alarma apple.mp3" preload="auto"></audio>
+  </div>
+
+  <div class="todo-section">
+    <h2>To-Do List</h2>
+    <input type="text" id="tarea" placeholder="Escribe una tarea...">
+    <button onclick="agregarTarea()">Agregar</button>
+    <ul id="listaTareas"></ul>
+  </div>
+
+  <div class="todo-section">
+    <h2>Tareas completadas</h2>
+    <ul id="tareasCompletadas"></ul>
+    <button onclick="borrarCompletadas()">Borrar historial</button>
+  </div>
+
+  <script>
+    let intervalo;
+
+    function iniciarTemporizador() {
+      clearInterval(intervalo);
+      const h = parseInt(document.getElementById("horas").value) || 0;
+      const m = parseInt(document.getElementById("minutos").value) || 0;
+      let totalSegundos = (h * 3600) + (m * 60);
+
+      if (totalSegundos <= 0) {
+        alert("Ingresa un tiempo válido.");
+        return;
+      }
+
+      const contador = document.getElementById("contador");
+      const sonido = document.getElementById("sonidoFinal");
+
+      actualizarContador(totalSegundos);
+
+      intervalo = setInterval(() => {
+        totalSegundos--;
+        if (totalSegundos <= 0) {
+          clearInterval(intervalo);
+          contador.textContent = "00:00:00";
+          document.title = "¡Tiempo terminado!";
+          sonido.play();
+        } else {
+          actualizarContador(totalSegundos);
+        }
+      }, 1000);
+    }
+
+    function actualizarContador(segundos) {
+      const hrs = String(Math.floor(segundos / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((segundos % 3600) / 60)).padStart(2, '0');
+      const secs = String(segundos % 60).padStart(2, '0');
+      const tiempo = `${hrs}:${mins}:${secs}`;
+      document.getElementById("contador").textContent = tiempo;
+      document.title = tiempo;
+    }
+
+    function agregarTarea(texto = null, completada = false) {
+      if (!texto) {
+        texto = document.getElementById("tarea").value.trim();
+        if (texto === "") return;
+      }
+
+      const li = document.createElement("li");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = completada;
+
+      const span = document.createElement("span");
+      span.className = "tarea-texto";
+      span.textContent = texto;
+
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+          span.classList.add("tarea-hecha");
+          document.getElementById("tareasCompletadas").prepend(li);
+          guardarTareas();
+        }
+      });
+
+      li.appendChild(checkbox);
+      li.appendChild(span);
+      if (completada) {
+        span.classList.add("tarea-hecha");
+        document.getElementById("tareasCompletadas").prepend(li);
+      } else {
+        document.getElementById("listaTareas").prepend(li);
+      }
+
+      document.getElementById("tarea").value = "";
+      guardarTareas();
+    }
+
+    function guardarTareas() {
+      const tareas = [];
+      const completadas = [];
+
+      document.querySelectorAll("#listaTareas li").forEach(li => {
+        const texto = li.querySelector(".tarea-texto").textContent;
+        tareas.push({ texto, completada: false });
+      });
+
+      document.querySelectorAll("#tareasCompletadas li").forEach(li => {
+        const texto = li.querySelector(".tarea-texto").textContent;
+        completadas.push({ texto, completada: true });
+      });
+
+      localStorage.setItem("tareas", JSON.stringify([...tareas, ...completadas]));
+    }
+
+    function cargarTareas() {
+      const guardadas = JSON.parse(localStorage.getItem("tareas")) || [];
+      guardadas.reverse().forEach(t => agregarTarea(t.texto, t.completada));
+    }
+
+    function borrarCompletadas() {
+      document.getElementById("tareasCompletadas").innerHTML = "";
+      guardarTareas();
+    }
+
+    function toggleModo() {
+      const root = document.documentElement;
+      const oscuro = getComputedStyle(root).getPropertyValue('--fondo') === '#121212';
+
+      if (oscuro) {
+        root.style.setProperty('--fondo', '#f4f4f4');
+        root.style.setProperty('--texto', '#121212');
+        root.style.setProperty('--fondo-tarea', '#ffffff');
+        root.style.setProperty('--boton', '#2196f3');
+      } else {
+        root.style.setProperty('--fondo', '#121212');
+        root.style.setProperty('--texto', 'white');
+        root.style.setProperty('--fondo-tarea', '#1e1e1e');
+        root.style.setProperty('--boton', '#4caf50');
+      }
+    }
+
+    document.getElementById("colorPicker").addEventListener("input", (e) => {
+      const color = e.target.value;
+      document.documentElement.style.setProperty('--fondo', color);
+      localStorage.setItem("fondoPersonalizado", color);
+    });
+
+    document.getElementById("tarea").addEventListener("keypress", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        agregarTarea();
+      }
+    });
+
+    window.onload = () => {
+      cargarTareas();
+      const fondo = localStorage.getItem("fondoPersonalizado");
+      if (fondo) {
+        document.documentElement.style.setProperty('--fondo', fondo);
+        document.getElementById("colorPicker").value = fondo;
+      }
+    };
+  </script>
+
+</body>
+</html>
